@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { RedisStore } from '../src/store.ts';
+import { GameService, type Session } from '../src/service.ts';
+import { DEFAULT_ROOM_CONFIG } from '../../shared/patterns.ts';
+import type { CommandResults } from '../../shared/types.ts';
+const store=new RedisStore(process.env.REDIS_URL ?? 'redis://127.0.0.1:6380','bingo-concurrency-'+randomUUID());
+const service=new GameService(store,'http://localhost:5173');
+const meta=()=>({protocolVersion:1 as const,requestId:randomUUID()});
+const session=():Session=>({socketId:randomUUID(),ip:'venue-nat',bind:async()=>{}});
+try {
+ await store.connect(()=>{});
+ const gm=session(); const created=await service.execute('ROOM_CREATE',{...meta(),config:DEFAULT_ROOM_CONFIG},gm) as CommandResults['ROOM_CREATE'];
+ const roomCode=created.snapshot.room.roomCode;
+ const payload={...meta(),roomCode,playerName:'Duplicate'};
+ const duplicates=await Promise.all(Array.from({length:10},()=>service.execute('PLAYER_JOIN',payload,session()))) as CommandResults['PLAYER_JOIN'][];
+ assert.equal(new Set(duplicates.map(x=>x.playerToken)).size,1);
+ const started=performance.now();
+ await Promise.all(Array.from({length:99},(_,i)=>service.execute('PLAYER_JOIN',{...meta(),roomCode,playerName:'Player '+i},session())));
+ const {state}=await store.read(roomCode); assert.equal(Object.keys(state.room.players).length,100);
+ assert.equal(new Set(Object.values(state.cards).flat().map(c=>JSON.stringify(c.grid))).size,100);
+ await assert.rejects(service.execute('PLAYER_JOIN',{...meta(),roomCode,playerName:'Overflow'},session()),(e:unknown)=>(e as {code:string}).code==='ROOM_FULL');
+ await service.execute('GAME_START',{...meta(),roomCode,expectedRevision:state.room.revision},gm);
+ const revision=(await store.read(roomCode)).state.room.revision;
+ const draw={...meta(),roomCode,expectedRevision:revision};
+ const copies=await Promise.all(Array.from({length:10},()=>service.execute('NUMBER_DRAW',draw,gm))) as CommandResults['NUMBER_DRAW'][];
+ assert.ok(copies.every(c=>c.drawnNumbers.length===1 && c.currentNumber===copies[0]!.currentNumber));
+ const raw=(await store.read(roomCode)).raw;
+ await store.client.set(store.roomKey(roomCode),JSON.stringify({...JSON.parse(raw),room:{...JSON.parse(raw).room,expiresAt:Date.now()-1}}));
+ await assert.rejects(service.execute('ROOM_SYNC_REQUEST',{...meta(),roomCode},gm),(e:unknown)=>(e as {code:string}).code==='ROOM_EXPIRED');
+ console.log(`PASS: 100 concurrent venue-NAT players, atomic card uniqueness/cap, 10-way join and draw retries, expiry. Join batch ${Math.round(performance.now()-started)}ms (local only).`);
+} finally { if(store.client.isReady){const keys=await store.client.keys(store.prefix+'*');if(keys.length)await store.client.del(keys);} await store.close(); }

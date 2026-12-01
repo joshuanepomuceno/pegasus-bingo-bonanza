@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #16111f;
+  --color-ink-2: #1f1830;
+  --color-ink-3: #2a2140;
+  --color-line: #3a2f55;
+  --color-cream: #fbf3e4;
+  --color-paper: #fffaf0;
+  --color-paper-2: #f1e6d0;
+  --color-coral: #ef5b3f;
+  --color-coral-deep: #c9412a;
+
+  /* Ball colours by column */
+  --color-ball-b: #ef5b3f;
+  --color-ball-i: #f2a93b;
+  --color-ball-n: #3aa76d;
+  --color-ball-g: #3b7fd9;
+  --color-ball-o: #9061de;
+
+  --color-ok: #3aa76d;
+  --color-warn: #f2a93b;
+  --color-bad: #e5484d;
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-ink text-cream font-sans antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 110% -10%, rgb(144 97 222 / 0.18), transparent 60%),
+      radial-gradient(50rem 35rem at -10% 110%, rgb(239 91 63 / 0.14), transparent 60%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+  }
+  :focus-visible { outline: 3px solid var(--color-ball-i); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-semibold
+      transition-[background-color,transform,opacity] duration-150 select-none
+      active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-primary { @apply bg-coral text-paper hover:bg-coral-deep; }
+  .btn-ghost { @apply bg-ink-3 text-cream hover:bg-line; }
+  .btn-ok { @apply bg-ok text-paper hover:brightness-110; }
+  .btn-bad { @apply bg-bad text-paper hover:brightness-110; }
+  .btn-lg { @apply px-7 py-3.5 text-lg; }
+
+  .panel { @apply rounded-3xl border border-line/70 bg-ink-2/85 p-5 backdrop-blur-sm; }
+  .label { @apply text-xs font-semibold uppercase tracking-[0.14em] text-cream/55; }
+  .field {
+    @apply w-full rounded-2xl border border-line bg-ink px-4 py-3 text-lg text-cream
+      placeholder:text-cream/30 focus:border-ball-i focus:outline-none;
+  }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-ink-3 px-3 py-1 text-sm; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@keyframes ball-in {
+  0% { transform: scale(0.3) rotate(-120deg); opacity: 0; }
+  60% { transform: scale(1.08) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes daub {
+  0% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(242 169 59 / 0.6); }
+  100% { box-shadow: 0 0 0 14px rgb(242 169 59 / 0); }
+}
+.anim-ball { animation: ball-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.anim-daub { animation: daub 180ms ease-out; }
+.anim-toast { animation: toast-in 200ms ease-out; }
+.anim-pulse { animation: pulse-ring 1.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-ball, .anim-daub, .anim-toast, .anim-pulse { animation: none; }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+.vercel/
+coverage/
+playwright-report/
+test-results/
+.env*
+!.env.example
+*.tsbuildinfo

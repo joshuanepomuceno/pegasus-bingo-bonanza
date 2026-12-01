@@ -1,0 +1,48 @@
+{
+  "name": "bingo-bonanza",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:client": "vite --config client/vite.config.ts",
+    "dev:server": "tsx server/src/local.ts",
+    "dev:mock": "node --experimental-strip-types client/dev/mockServer.ts",
+    "build": "vite build --config client/vite.config.ts",
+    "preview": "vite preview --config client/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p server && tsc --noEmit -p client",
+    "typecheck:server": "tsc --noEmit -p server",
+    "typecheck:client": "tsc --noEmit -p client",
+    "test": "tsx --test qa/unit/*.test.ts client/test/*.test.ts",
+    "smoke:server": "tsx server/scripts/smoke.ts",
+    "smoke:client": "node --experimental-strip-types client/dev/smoke.ts",
+    "test:server:concurrency": "tsx server/scripts/concurrency.ts",
+    "test:qa:integration": "tsx qa/integration/phase3-server-qa.ts",
+    "test:e2e": "tsx --test qa/e2e/*.test.ts"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.11",
+    "@types/node": "^22.10.5",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.65.1",
+    "tailwindcss": "^4.1.11",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.6"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.7",
+    "redis": "^6.4.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.1",
+    "tsx": "^4.23.15"
+  }
+}
