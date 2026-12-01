@@ -61,7 +61,9 @@ try {
     const replayKeys=await apps[0]!.store.client.keys(apps[0]!.store.prefix+'replay:*');
     for(const key of replayKeys) {const cached=await apps[0]!.store.client.get(key); assert.ok(!cached!.includes(created.gmToken) && !cached!.includes(joined.playerToken));}
   }
-  console.log('PASS: two-instance Redis smoke; create/join replay, routing, CAS draw race, private sync, claim/review, resume, presence and encrypted credentials.');
+  console.log(process.env.SMOKE_URL
+    ? 'PASS: deployed endpoint smoke; create/join replay, routing, draw conflict, private sync, claim/review, resume and presence. Instance placement and stored credential encryption were not inspected.'
+    : 'PASS: two-instance Redis smoke; create/join replay, routing, CAS draw race, private sync, claim/review, resume, presence and encrypted credentials.');
 } finally {
   sockets.forEach(s=>s.disconnect());
   if(apps[0]?.store.client.isReady) {const keys=await apps[0].store.client.keys(apps[0].store.prefix+'*'); if(keys.length) await apps[0].store.client.del(keys);}

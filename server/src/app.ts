@@ -68,7 +68,7 @@ export function createApp(options = settings()) {
     finally { pending.delete(code); }
   }
   const ready = store.connect(code => { void refresh(code); });
-  // Redis reconnects in the background; commands fail promptly until both clients are ready.
+  // Redis reconnects in the background; never await startup at module scope.
   void ready.catch(() => {});
   io.on('connection', socket => {
     const session: Session = {socketId:socket.id, ip:clientIp(socket.handshake.address, socket.handshake.headers), seedSnapshot:fresh => {
@@ -83,7 +83,13 @@ export function createApp(options = settings()) {
       if (typeof ack !== 'function') return;
       if (++queued > 40) { queued--; ack({ok:false, error:{code:'RATE_LIMITED', message:'Too many pending commands.', retryable:true}}); return; }
       queue = queue.then(async () => {
-        try { if (!store.client.isReady || !store.subscriber.isReady) throw new DomainError('SERVICE_UNAVAILABLE', 'Service temporarily unavailable.', true); const data = await service.execute(command,payload,session); ack({ok:true,data}); }
+        try {
+          if (!store.client.isReady || !store.subscriber.isReady) {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try { await Promise.race([ready, new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); })]); }
+            finally { if (timer) clearTimeout(timer); }
+          }
+          if (!store.client.isReady || !store.subscriber.isReady) throw new DomainError('SERVICE_UNAVAILABLE', 'Service temporarily unavailable.', true); const data = await service.execute(command,payload,session); ack({ok:true,data}); }
         catch (e) { const error = e instanceof DomainError ? e : new DomainError('SERVICE_UNAVAILABLE','Service temporarily unavailable.',true); ack({ok:false,error:{code:error.code,message:error.message,retryable:error.retryable}}); }
         finally { queued--; }
       });
