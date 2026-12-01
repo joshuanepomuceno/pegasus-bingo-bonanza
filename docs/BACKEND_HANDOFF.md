@@ -86,3 +86,31 @@ No Vercel project link, VERCEL_TOKEN or REDIS_URL was present in this session. L
 Redis/Vercel deployment, rotation and production latency remain unverified. Existing QA
 reports remain the independent gatekeeper's record; these results are implementer checks.
 - Headless Edge E2E: both multiplayer AUTO/custom-pattern and MANUAL/refresh/role-isolation/socket-rotation flows passed (2/2).
+
+## Live Vercel verification - 2026-12-01
+
+Selected project: pegasus17/pegasus-bingo-bonanza-8xq5.
+Production: https://pegasus-bingo-bonanza-8xq5.vercel.app
+
+- CLI 68.0.0 authenticated as joshuanepomuceno. Official Codex Vercel plugin installed;
+  shared MCP endpoint configured and OAuth completed. MCP tools are not loaded in the
+  current session, so list_teams was not verified through MCP.
+- Fixed startup HTTP 500 by setting HTTPS APP_ORIGIN and separate Production/Preview
+  ROOM_NAMESPACE values. Existing REDIS_URL was retained; no credentials were committed.
+- Production protocol smoke passed: create/join replay, competing draw conflict,
+  private sync, claim/review, resume and presence. Remote mode does not prove instance
+  placement or inspect encrypted Redis records.
+- Live browser testing exposed first-command rejection while Redis connected during
+  cold starts. Commit a08ee6a adds a bounded 3-second startup wait; long outages still
+  return retryable SERVICE_UNAVAILABLE. Typechecks and 29 unit tests passed.
+- Deployment dpl_8PT4hmmfaK8yBTKTAdzMvAUQ3ACv is Ready with that fix.
+- Live Edge browser flow passed: 1 host + 5 mobile players, QR deep link, 3 cards/player,
+  custom-pattern AUTO claim, inspector, acceptance, winner banner and identical cards
+  after refresh. Run with SMOKE_URL set using:
+  node --import tsx --test qa/e2e/live-deployment.ts
+- Measured five-player DOM propagation was 2386ms. The <200ms performance target FAILED;
+  this test reports the measurement separately from functional gameplay assertions.
+
+Remaining release gates: diagnose cloud latency/Redis region and round trips; Preview
+verification; maximum-lifetime rotation; cross-deployment room survival; independent QA
+sign-off. Production functional success is not full release approval.
