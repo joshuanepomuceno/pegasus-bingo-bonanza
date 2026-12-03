@@ -25,5 +25,5 @@ export const PRESET_PATTERNS: readonly PatternDefinition[] = Object.freeze([
 ]);
 export const DEFAULT_ROOM_CONFIG: RoomConfig = Object.freeze({
   variant: '75-BALL', cardsPerPlayer: 1, selectedPatterns: LINE_PATTERNS,
-  allowLateJoin: false, daubMode: 'AUTO',
+  allowLateJoin: false, daubMode: 'MANUAL',
 });

@@ -30,7 +30,7 @@ export function config(raw: unknown): RoomConfig {
     return { id: p.id, name: p.name.trim(), description: p.description, matrix: p.matrix as unknown as PatternDefinition['matrix'] };
   });
   requireThat(new Set(selectedPatterns.map(p => p.id)).size === selectedPatterns.length);
-  return { variant: '75-BALL', cardsPerPlayer: Number(raw.cardsPerPlayer), allowLateJoin: raw.allowLateJoin, daubMode: raw.daubMode as 'AUTO' | 'MANUAL', selectedPatterns };
+  return { variant: '75-BALL', cardsPerPlayer: Number(raw.cardsPerPlayer), allowLateJoin: raw.allowLateJoin, daubMode: 'MANUAL', selectedPatterns }; // Players always mark their own cards; a legacy AUTO request is stored as MANUAL.
 }
 export function validate<K extends Command>(command: K, raw: unknown): CommandPayloads[K] {
   requireThat(Buffer.byteLength(JSON.stringify(raw) ?? '') <= 16384);

@@ -22,7 +22,6 @@ export function ConfigForm({ initial = DEFAULT_ROOM_CONFIG, submitLabel, busy, o
   error?: string | null;
 }) {
   const [cards, setCards] = useState(initial.cardsPerPlayer);
-  const [mode, setMode] = useState(initial.daubMode);
   const [lateJoin, setLateJoin] = useState(initial.allowLateJoin);
   const [selected, setSelected] = useState<Map<string, PatternDefinition>>(
     () => new Map(initial.selectedPatterns.map((p) => [p.id, p])),
@@ -41,10 +40,10 @@ export function ConfigForm({ initial = DEFAULT_ROOM_CONFIG, submitLabel, busy, o
   const count = selected.size;
   const tooMany = count > MAX_PATTERNS;
   const config: RoomConfig = useMemo(() => ({
-    variant: '75-BALL', cardsPerPlayer: cards, daubMode: mode, allowLateJoin: lateJoin,
+    variant: '75-BALL', cardsPerPlayer: cards, daubMode: 'MANUAL', allowLateJoin: lateJoin,
     // Keep canonical preset order, then custom patterns.
     selectedPatterns: [...PRESET_PATTERNS, ...custom].filter((p) => selected.has(p.id)),
-  }), [cards, mode, lateJoin, selected, custom]);
+  }), [cards, lateJoin, selected, custom]);
 
   return (
     <form
@@ -58,20 +57,6 @@ export function ConfigForm({ initial = DEFAULT_ROOM_CONFIG, submitLabel, busy, o
             <button key={n} type="button" aria-pressed={cards === n} onClick={() => setCards(n)}
               className={`size-12 rounded-2xl font-display text-xl font-bold transition-colors ${cards === n ? 'bg-cream text-ink' : 'bg-ink-3 hover:bg-line'}`}>
               {n}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend className="label mb-2">Marking</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {([['AUTO', 'Automatic', 'Called numbers mark themselves and wins are claimed for players.'],
-            ['MANUAL', 'Players daub', 'Players tap called numbers and press BINGO themselves.']] as const).map(([v, t, d]) => (
-            <button key={v} type="button" aria-pressed={mode === v} onClick={() => setMode(v)}
-              className={`rounded-2xl border-2 p-4 text-left transition-colors ${mode === v ? 'border-coral bg-coral/10' : 'border-line bg-ink-3/50 hover:border-cream/30'}`}>
-              <div className="font-bold">{t}</div>
-              <div className="mt-1 text-sm text-cream/60">{d}</div>
             </button>
           ))}
         </div>

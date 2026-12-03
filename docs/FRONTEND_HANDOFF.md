@@ -5,15 +5,15 @@ This is not a Phase 2 exit approval. No Vercel deployment has been made.
 
 ## Delivered
 
-- `/` host setup: cards per player (1–6), AUTO/MANUAL, late join, pattern picker
+- `/` host setup: cards per player (1–6), late join, pattern picker (marking is always manual)
   (Standard line group of 12, Postage stamp group of 4, Four corners, X, Blackout,
   individual lines/stamps, custom 5×5 editor producing `custom-` ids), join-by-code.
 - `/host/:roomCode`: QR + join URL + code lobby, live roster with presence, settings edit
   while no players, start/pause/resume/end, draw button (Space key), master 1–75 board,
   claims queue, 5×5 Card Inspector (matched cells, called before/after `drawCountAtClaim`,
   server validity flags), accept/reject, end confirmation.
-- `/join/:roomCode`: name entry, 1–6 cards, AUTO marking or MANUAL tap-to-daub (called
-  numbers only), "N to go" hints, BINGO button in MANUAL, claim status, win banner.
+- `/join/:roomCode`: name entry, 1–6 cards, tap-to-daub (cells don't show which numbers
+  were called; uncalled taps are refused), "N to go" hints, BINGO button, claim status, win banner.
 
 ## QA guardrails
 

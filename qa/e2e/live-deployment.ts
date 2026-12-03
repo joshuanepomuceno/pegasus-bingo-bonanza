@@ -21,6 +21,17 @@ async function readCardNumbersFromDom(page: Page): Promise<string[][]> {
   return result;
 }
 
+/** Player searches their cards for the ball on screen, daubs it, and presses BINGO when offered. */
+async function daubCurrentCallAndClaim(page: Page): Promise<void> {
+  const ball = (await page.locator('section[aria-live="polite"] [role="img"]').first().getAttribute('aria-label')) ?? '';
+  const n = Number(ball.split(' ')[1]);
+  if (!Number.isInteger(n)) return;
+  const cells = page.locator(`section[aria-label^="Card "] button[aria-label="${n}"]`);
+  for (let i = (await cells.count()) - 1; i >= 0; i--) await cells.nth(i).click();
+  const bingo = page.getByRole('button', { name: /^BINGO! / });
+  if ((await bingo.count()) > 0) await bingo.first().click();
+}
+
 test('Live deployment: 1 GM + 5 concurrent players, QR join URL, 3 cards/player, custom pattern, measured UI draw sync, inspector & refresh persistence', async () => {
   const h = await startHarness();
   const contexts: BrowserContext[] = [];
@@ -33,7 +44,7 @@ test('Live deployment: 1 GM + 5 concurrent players, QR join URL, 3 cards/player,
 
     await gmPage.goto(h.baseUrl, { waitUntil: 'networkidle' });
 
-    // Configure: 3 cards per player, Automatic marking, Allow late joining, + Custom Pattern ("Mini Corner")
+    // Configure: 3 cards per player, players mark their own cards, Allow late joining, + Custom Pattern ("Mini Corner")
     await gmPage.getByRole('group', { name: 'Cards per player' }).getByRole('button', { name: '3', exact: true }).click();
     await gmPage.locator('label', { hasText: 'Allow late joining' }).click();
 
@@ -91,7 +102,9 @@ test('Live deployment: 1 GM + 5 concurrent players, QR join URL, 3 cards/player,
     const browserPropagationMs = Math.round(performance.now() - drawStart);
     console.log(JSON.stringify({browserPropagationMs, targetMs:200, meetsTarget:browserPropagationMs < 200}));
 
-    // Draw balls until at least one player triggers an AUTO BINGO_CLAIM (with 5 players * 3 cards + 2-cell custom pattern, wins fast!)
+    // Draw balls; after each call every player finds and daubs the number themselves and presses BINGO when a pattern is complete.
+    // Nothing is marked or claimed automatically (with 5 players * 3 cards + 2-cell custom pattern, wins fast!)
+    await Promise.all(playerPages.map(({ page }) => daubCurrentCallAndClaim(page)));
     let claimAppeared = false;
     for (let call = 2; call <= 75 && !claimAppeared; call++) {
       const pendingBtn = gmPage.locator('section[aria-labelledby="claims-h"] button', { hasText: 'Check' });
@@ -101,7 +114,10 @@ test('Live deployment: 1 GM + 5 concurrent players, QR join URL, 3 cards/player,
       }
       await gmPage.waitForTimeout(75);
       await gmPage.getByRole('button', { name: 'Draw next ball' }).click();
-      await gmPage.getByText(`${call} of 75 called`).waitFor({ state: 'visible', timeout: 30000 });
+      await Promise.all(
+        playerPages.map(({ page }) => page.getByText(`${call} of 75 called`).waitFor({ state: 'visible', timeout: 30000 })),
+      );
+      await Promise.all(playerPages.map(({ page }) => daubCurrentCallAndClaim(page)));
       if ((await pendingBtn.count()) > 0) {
         claimAppeared = true;
         break;

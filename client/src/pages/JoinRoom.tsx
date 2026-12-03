@@ -84,7 +84,7 @@ function Play({ session, snapshot, roomCode }: {
   const play = usePlayerPlay(session, roomCode);
   const drawn = useMemo(() => new Set(room.drawnNumbers), [room.drawnNumbers]);
   const me = room.players[playerId];
-  const mode = room.config.daubMode;
+  const mode = 'MANUAL' as const; // players always mark their own cards
   const active = room.status === 'IN_PROGRESS' || room.status === 'PAUSED';
   const winningCards = new Set(play.candidates.map((c) => c.cardId));
   const won = claims.some((c) => c.decision === 'ACCEPTED');
@@ -116,8 +116,8 @@ function Play({ session, snapshot, roomCode }: {
         </section>
       )}
 
-      {mode === 'MANUAL' && active && (
-        <p className="mb-4 text-sm text-cream/60">Tap called numbers on your card to daub them. When a pattern lights up, press BINGO.</p>
+      {active && (
+        <p className="mb-4 text-sm text-cream/60">Find each called number on your cards and tap it to daub it. Only daubed numbers count — complete a pattern, then press BINGO!</p>
       )}
 
       <div className={`grid gap-5 ${cards.length > 1 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'mx-auto max-w-md'}`}>
@@ -131,12 +131,13 @@ function Play({ session, snapshot, roomCode }: {
               grid={card.grid}
               label={`Card ${i + 1}`}
               compact={cards.length > 2}
-              glow={winningCards.has(card.cardId) && mode === 'MANUAL'}
+              glow={winningCards.has(card.cardId)}
+              hideCalled
               cellState={(v, r, c) => ({
                 called: r === 2 && c === 2 ? true : v !== null && drawn.has(v),
                 marked: isCellMarked(v, r, c, drawn, mode, daubs),
               })}
-              {...(mode === 'MANUAL' && active ? { onCellTap: (n: number) => play.toggleDaub(card.cardId, n) } : {})}
+              {...(active ? { onCellTap: (n: number) => play.toggleDaub(card.cardId, n) } : {})}
               footer={
                 <div className="flex items-center justify-between gap-2 text-ink/70">
                   <span className="font-semibold">Card {i + 1}</span>
@@ -161,7 +162,7 @@ function Play({ session, snapshot, roomCode }: {
         </div>
       </section>
 
-      {mode === 'MANUAL' && active && play.candidates.length > 0 && (
+      {active && play.candidates.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-ink via-ink/95 to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-md flex-col gap-2">
             {play.candidates.slice(0, 3).map((c) => {

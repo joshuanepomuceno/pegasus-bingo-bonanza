@@ -215,15 +215,12 @@ export function usePlayerPlay(session: ReturnType<typeof useRoomSession>, roomCo
   const { snapshot, clientRef, dispatch, toast } = session;
   const player = snapshot?.role === 'PLAYER' ? snapshot : null;
   const playerId = player?.playerId ?? null;
-  const mode = player?.room.config.daubMode ?? 'AUTO';
   const drawCount = player?.room.drawnNumbers.length ?? 0;
 
   const [daubs, setDaubs] = useState<Map<string, Set<number>>>(new Map());
   const [tick, force] = useReducer((x: number) => x + 1, 0);
   const failed = useRef(new Map<string, number>()); // pair -> draw count when rejected
   const queueRef = useRef<ClaimQueue | null>(null);
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const drawCountRef = useRef(drawCount);
   drawCountRef.current = drawCount;
 
@@ -251,7 +248,7 @@ export function usePlayerPlay(session: ReturnType<typeof useRoomSession>, roomCo
       },
       onFailed: (c, err) => {
         failed.current.set(c.key, drawCountRef.current);
-        if (modeRef.current === 'MANUAL' || err.code !== 'INVALID_CLAIM') toast(`Claim not accepted: ${errorText(err)}`, 'bad');
+        toast(`Claim not accepted: ${errorText(err)}`, 'bad');
         force();
       },
     });
@@ -268,14 +265,14 @@ export function usePlayerPlay(session: ReturnType<typeof useRoomSession>, roomCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, daubs, drawCount, session.status, tick]); // tick: re-filter after queue/failure changes (QA-BUG-007)
 
-  // AUTO mode claims on the player's behalf as soon as a pattern completes.
-  useEffect(() => {
-    if (mode === 'AUTO' && candidates.length && session.status === 'live') queueRef.current?.enqueue(candidates);
-  }, [mode, candidates, session.status]);
+  // Players always mark and claim themselves: nothing is marked or claimed on their behalf,
+  // even for rooms created as AUTO before manual marking became the only mode.
 
   const toggleDaub = useCallback((cardId: string, n: number) => {
-    if (!playerId || !player || !player.room.drawnNumbers.includes(n)) return;
+    if (!playerId || !player) return;
     if (player.room.status !== 'IN_PROGRESS' && player.room.status !== 'PAUSED') return;
+    // Cells don't reveal whether they were called, so players must search; an uncalled tap is refused.
+    if (!player.room.drawnNumbers.includes(n)) { toast(`${n} hasn't been called yet — keep listening!`, 'info'); return; }
     const locked = lockedClaimNumbers(player.claims, cardId); // QA-BUG-009
     setDaubs((prev) => {
       const next = new Map(prev);
@@ -285,7 +282,7 @@ export function usePlayerPlay(session: ReturnType<typeof useRoomSession>, roomCo
       storage.setDaubs(roomCode, playerId, cardId, set);
       return next;
     });
-  }, [player, playerId, roomCode]);
+  }, [player, playerId, roomCode, toast]);
 
   const claim = useCallback((c: ClaimCandidate) => { queueRef.current?.enqueue([c]); force(); }, []);
   const pending = (key: string) => queueRef.current?.has(key) ?? false;

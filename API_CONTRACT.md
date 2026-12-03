@@ -58,9 +58,12 @@ deferred: initial release uses the GM draw button, with no in-process timers.
 - Standard Line is a UI group selecting all 12 distinct line patterns. Postage
   Stamp selects four distinct corner 2x2 alternatives. A single matrix means AND
   across its true cells, never OR between rows. Center FREE is always satisfied.
-- AUTO evaluates called cells. MANUAL evaluates only daubed, called cells plus
-  FREE; uncalled cells cannot be daubed. Preserve manual daubs locally across
-  refresh; in AUTO rebuild them from authoritative history. Late joiners receive
+- Marking is always MANUAL: players find and daub each called number themselves,
+  and only daubed, called cells plus FREE count. Nothing is marked or claimed on a
+  player's behalf. The player card does not reveal which cells were called; tapping
+  an uncalled number is refused. The server stores every new room as MANUAL (a
+  legacy AUTO request is accepted and stored as MANUAL), and clients treat old AUTO
+  rooms as MANUAL. Preserve daubs locally across refresh. Late joiners receive
   the complete history and can win against it.
 - Payload limit 16 KiB, daubedNumbers <=24 unique integers 1–75. Apply per-IP
   admission and per-session command rate limits (initial defaults: creation 5/min,
@@ -73,8 +76,7 @@ Client detection remains client-side. On each submitted claim the server verifie
 ownership, active pattern, and coverage of all required cells using its stored
 card and draw history. This limited verification is essential; merely checking
 that submitted numbers were called would permit an empty or incomplete claim.
-AUTO claims must contain the required called card numbers; MANUAL claims must
-contain the required daubed numbers. Every submitted number must belong to this
+Claims must contain the required daubed numbers. Every submitted number must belong to this
 card and have been called. Reject invalid claims with INVALID_CLAIM. Accepted
 queue entries have isValidNumbers/isValidPattern true, but still await GM review.
 Snapshots, names, coordinates and timestamps are server-derived, never client-trusted.

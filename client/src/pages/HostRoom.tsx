@@ -333,7 +333,7 @@ function SettingsSummary({ snapshot }: { snapshot: RoomSnapshot }) {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 text-sm">
         <span className="chip">{c.cardsPerPlayer} card{c.cardsPerPlayer > 1 ? 's' : ''} each</span>
-        <span className="chip">{c.daubMode === 'AUTO' ? 'Automatic marking' : 'Players daub'}</span>
+        <span className="chip">Players mark their own cards</span>
         <span className="chip">{c.allowLateJoin ? 'Late joining on' : 'No late joining'}</span>
       </div>
       <div className="flex flex-wrap gap-2">

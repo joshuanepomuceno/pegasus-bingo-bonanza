@@ -66,7 +66,7 @@ test('preset patterns and default room config are deeply frozen and contract-val
   assert.equal(DEFAULT_ROOM_CONFIG.variant, '75-BALL');
   assert.equal(DEFAULT_ROOM_CONFIG.cardsPerPlayer, 1);
   assert.equal(DEFAULT_ROOM_CONFIG.allowLateJoin, false);
-  assert.equal(DEFAULT_ROOM_CONFIG.daubMode, 'AUTO');
+  assert.equal(DEFAULT_ROOM_CONFIG.daubMode, 'MANUAL');
   assert.equal(DEFAULT_ROOM_CONFIG.selectedPatterns, LINE_PATTERNS);
 
   for (const p of PRESET_PATTERNS) {

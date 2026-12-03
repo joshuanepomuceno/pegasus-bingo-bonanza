@@ -105,6 +105,17 @@ async function readCardNumbersFromDom(page: Page): Promise<string[][]> {
   return result;
 }
 
+/** Player searches their cards for the ball on screen, daubs it, and presses BINGO when offered. */
+async function daubCurrentCallAndClaim(page: Page): Promise<void> {
+  const ball = (await page.locator('section[aria-live="polite"] [role="img"]').first().getAttribute('aria-label')) ?? '';
+  const n = Number(ball.split(' ')[1]);
+  if (!Number.isInteger(n)) return;
+  const cells = page.locator(`section[aria-label^="Card "] button[aria-label="${n}"]`);
+  for (let i = (await cells.count()) - 1; i >= 0; i--) await cells.nth(i).click();
+  const bingo = page.getByRole('button', { name: /^BINGO! / });
+  if ((await bingo.count()) > 0) await bingo.first().click();
+}
+
 test('E2E Flow 1: 1 GM + 5 concurrent players, QR join URL, 3 cards/player, custom pattern, <200ms UI draw sync, inspector & refresh persistence', async () => {
   const h = await startHarness();
   const contexts: BrowserContext[] = [];
@@ -117,7 +128,7 @@ test('E2E Flow 1: 1 GM + 5 concurrent players, QR join URL, 3 cards/player, cust
 
     await gmPage.goto(h.baseUrl, { waitUntil: 'networkidle' });
 
-    // Configure: 3 cards per player, Automatic marking, Allow late joining, + Custom Pattern ("Mini Corner")
+    // Configure: 3 cards per player, players mark their own cards, Allow late joining, + Custom Pattern ("Mini Corner")
     await gmPage.getByRole('group', { name: 'Cards per player' }).getByRole('button', { name: '3', exact: true }).click();
     await gmPage.locator('label', { hasText: 'Allow late joining' }).click();
 
@@ -178,7 +189,9 @@ test('E2E Flow 1: 1 GM + 5 concurrent players, QR join URL, 3 cards/player, cust
       `Expected 5-browser UI draw update < 200ms, measured ${browserPropagationMs}ms`,
     );
 
-    // Draw balls until at least one player triggers an AUTO BINGO_CLAIM (with 5 players * 3 cards + 2-cell custom pattern, wins fast!)
+    // Draw balls; after each call every player finds and daubs the number themselves and presses BINGO when a pattern is complete.
+    // Nothing is marked or claimed automatically (with 5 players * 3 cards + 2-cell custom pattern, wins fast!)
+    await Promise.all(playerPages.map(({ page }) => daubCurrentCallAndClaim(page)));
     let claimAppeared = false;
     for (let call = 2; call <= 75 && !claimAppeared; call++) {
       const pendingBtn = gmPage.locator('section[aria-labelledby="claims-h"] button', { hasText: 'Check' });
@@ -188,7 +201,10 @@ test('E2E Flow 1: 1 GM + 5 concurrent players, QR join URL, 3 cards/player, cust
       }
       await gmPage.waitForTimeout(75);
       await gmPage.getByRole('button', { name: 'Draw next ball' }).click();
-      await gmPage.getByText(`${call} of 75 called`).waitFor({ state: 'visible', timeout: 5000 });
+      await Promise.all(
+        playerPages.map(({ page }) => page.getByText(`${call} of 75 called`).waitFor({ state: 'visible', timeout: 5000 })),
+      );
+      await Promise.all(playerPages.map(({ page }) => daubCurrentCallAndClaim(page)));
       if ((await pendingBtn.count()) > 0) {
         claimAppeared = true;
         break;
@@ -244,9 +260,10 @@ test('E2E Flow 2: MANUAL daubing, uncalled-cell guard, daub refresh persistence,
 
     await gmPage.goto(h.baseUrl, { waitUntil: 'networkidle' });
 
-    // Configure: 2 cards/player, MANUAL ("Players daub"), deselect Standard line and select Four corners + Custom 2-cell pattern
+    // Configure: 2 cards/player, deselect Standard line and select Four corners + Custom 2-cell pattern
     await gmPage.getByRole('group', { name: 'Cards per player' }).getByRole('button', { name: '2', exact: true }).click();
-    await gmPage.getByRole('button', { name: /Players daub/ }).click();
+    // No marking option: every room requires players to mark their own cards.
+    assert.equal(await gmPage.getByRole('button', { name: /Automatic/ }).count(), 0, 'Automatic marking must not be offered');
     // Deselect Standard line group, select Four corners, plus add a 2-cell custom pattern so manual win is fast & deterministic
     await gmPage.getByRole('button', { name: /Standard line/ }).click();
     await gmPage.getByRole('button', { name: /Four corners/ }).click();
@@ -272,11 +289,7 @@ test('E2E Flow 2: MANUAL daubing, uncalled-cell guard, daub refresh persistence,
     await gmPage.reload({ waitUntil: 'networkidle' });
     await gmPage.getByRole('button', { name: 'Start game' }).waitFor({ state: 'visible', timeout: 5000 });
     await gmPage.getByRole('button', { name: 'Start game' }).click();
-    await playerPage.getByText('Tap called numbers on your card to daub them.').waitFor({ state: 'visible', timeout: 5000 });
-
-    // Before any ball is drawn: NO cell on Card 1 should be a clickable <button> (uncalled cells cannot be daubed!)
-    const initialClickableButtons = await playerPage.locator('section[aria-label="Card 1"] button').count();
-    assert.equal(initialClickableButtons, 0, 'Uncalled cells must not be tappable buttons in MANUAL mode');
+    await playerPage.getByText('Find each called number on your cards and tap it to daub it.').waitFor({ state: 'visible', timeout: 5000 });
 
     // Read Card 1's top-left [0,0] and top-right [0,4] numbers from DOM aria-labels
     const card1Cells = await playerPage
@@ -287,23 +300,33 @@ test('E2E Flow 2: MANUAL daubing, uncalled-cell guard, daub refresh persistence,
     assert.ok(topLeftNum >= 1 && topLeftNum <= 15);
     assert.ok(topRightNum >= 61 && topRightNum <= 75);
 
-    // Draw until BOTH topLeftNum and topRightNum have been called
+    // Cells don't reveal whether they were called: every number is a plain tappable cell, and
+    // tapping one that hasn't been called is refused rather than daubed.
+    const card1Buttons = playerPage.locator('section[aria-label="Card 1"] button');
+    assert.equal(await card1Buttons.count(), 24, 'Every numbered cell must be tappable so players have to search');
+    assert.equal(await playerPage.locator('section[aria-label="Card 1"] [aria-label*="called"]').count(), 0);
+    await playerPage.locator(`section[aria-label="Card 1"] button[aria-label="${topLeftNum}"]`).click();
+    await playerPage.getByText(`${topLeftNum} hasn't been called yet`).waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(await playerPage.locator(`section[aria-label="Card 1"] button[aria-label="${topLeftNum}, marked"]`).count(), 0);
+
+    // Draw until BOTH topLeftNum and topRightNum have been called (tracked from the ball on the player's screen)
+    const called = new Set<number>();
     for (let call = 1; call <= 75; call++) {
       await gmPage.waitForTimeout(70);
       await gmPage.getByRole('button', { name: 'Draw next ball' }).click();
       await playerPage.getByText(`${call} of 75 called`).waitFor({ state: 'visible', timeout: 5000 });
-
-      const leftCalled = await playerPage
-        .locator(`section[aria-label="Card 1"] button[aria-label^="${topLeftNum},"]`)
-        .count();
-      const rightCalled = await playerPage
-        .locator(`section[aria-label="Card 1"] button[aria-label^="${topRightNum},"]`)
-        .count();
-      if (leftCalled > 0 && rightCalled > 0) break;
+      const ball = (await playerPage.locator('section[aria-live="polite"] [role="img"]').first().getAttribute('aria-label')) ?? '';
+      called.add(Number(ball.split(' ')[1]));
+      if (called.has(topLeftNum) && called.has(topRightNum)) break;
     }
 
+    // Both numbers are called but NOT marked for the player: nothing happens until they tap them.
+    assert.equal(await playerPage.locator('section[aria-label="Card 1"] [aria-label$=", marked"]').count(), 0, 'Called numbers must not be marked automatically');
+    assert.equal(await playerPage.getByRole('button', { name: /BINGO!/ }).count(), 0, 'BINGO must not be offered before the player daubs');
+    assert.equal(await gmPage.locator('section[aria-labelledby="claims-h"] button', { hasText: 'Check' }).count(), 0, 'No claim may be sent automatically');
+
     // Tap ONLY topLeftNum first -> must NOT auto-claim or show BINGO button yet!
-    await playerPage.locator(`section[aria-label="Card 1"] button[aria-label^="${topLeftNum},"]`).click();
+    await playerPage.locator(`section[aria-label="Card 1"] button[aria-label="${topLeftNum}"]`).click();
     await playerPage
       .locator(`section[aria-label="Card 1"] button[aria-label="${topLeftNum}, marked"]`)
       .waitFor({ state: 'visible' });
@@ -325,7 +348,7 @@ test('E2E Flow 2: MANUAL daubing, uncalled-cell guard, daub refresh persistence,
     await playerPage.getByRole('status').filter({ hasText: 'Live' }).waitFor({ state: 'visible', timeout: 5000 });
 
     // Now tap topRightNum on Card 1 -> completes "Top Corners" -> BINGO! button appears -> submit & accept!
-    await playerPage.locator(`section[aria-label="Card 1"] button[aria-label^="${topRightNum},"]`).click();
+    await playerPage.locator(`section[aria-label="Card 1"] button[aria-label="${topRightNum}"]`).click();
     const bingoBtn = playerPage.getByRole('button', { name: /BINGO! Top Corners/ });
     await bingoBtn.waitFor({ state: 'visible', timeout: 5000 });
     await bingoBtn.click();

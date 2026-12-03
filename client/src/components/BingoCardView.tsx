@@ -21,8 +21,11 @@ export function BingoCardView(props: {
   footer?: React.ReactNode;
   glow?: boolean;
   compact?: boolean;
+  /** Player view: called cells look like any other cell and every number is tappable,
+   *  so players have to search their cards for each call. */
+  hideCalled?: boolean;
 }) {
-  const { grid, cellState, onCellTap, label, footer, glow, compact } = props;
+  const { grid, cellState, onCellTap, label, footer, glow, compact, hideCalled } = props;
   return (
     <section
       className={`rounded-[1.75rem] bg-paper p-2.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.35)] sm:p-3 ${glow ? 'ring-4 ring-ball-i anim-pulse' : ''}`}
@@ -38,7 +41,8 @@ export function BingoCardView(props: {
           row.map((value, c) => {
             const free = isFree(r, c);
             const s = cellState(value, r, c);
-            const tappable = !!onCellTap && value !== null && s.called;
+            const tappable = !!onCellTap && value !== null && (hideCalled || s.called);
+            const showCalled = s.called && !hideCalled;
             const content = free ? (
               <span className={`font-display font-extrabold tracking-tight ${compact ? 'text-[0.6rem]' : 'text-xs sm:text-sm'}`}>FREE</span>
             ) : (
@@ -47,7 +51,7 @@ export function BingoCardView(props: {
             const cls = [
               'relative grid aspect-square place-items-center rounded-xl transition-colors',
               s.highlight ? 'ring-[3px] ring-ball-g ring-inset' : '',
-              free ? 'bg-paper-2' : s.called ? 'bg-paper-2' : 'bg-paper',
+              free ? 'bg-paper-2' : showCalled ? 'bg-paper-2' : 'bg-paper',
               tappable ? 'cursor-pointer hover:bg-[#ecdcbd]' : '',
             ].join(' ');
             const stamp = s.marked && (
@@ -56,7 +60,7 @@ export function BingoCardView(props: {
                 className={`anim-daub pointer-events-none absolute inset-[9%] rounded-full ${s.late ? 'bg-ball-i/55' : 'bg-coral/70'} mix-blend-multiply`}
               />
             );
-            const a11y = free ? 'Free space' : `${value}${s.marked ? ', marked' : s.called ? ', called, not marked' : ''}`;
+            const a11y = free ? 'Free space' : `${value}${s.marked ? ', marked' : showCalled ? ', called, not marked' : ''}`;
             return tappable ? (
               <button key={`${r}-${c}`} type="button" className={cls} aria-pressed={s.marked} aria-label={a11y}
                 onClick={() => onCellTap!(value!)}>
